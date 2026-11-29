@@ -57,22 +57,56 @@
       animation: pingDrop 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    /* Smooth hover transition for ping label tooltip */
+    .pin-tooltip {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translate(-50%, -4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 45;
+    }
+
+    .map-pin:hover,
+    .map-pin:focus-within,
+    .map-pin.is-inspected {
+      z-index: 60 !important;
+    }
+
+    .map-pin:hover .pin-tooltip,
+    .map-pin:focus-within .pin-tooltip,
+    .map-pin.is-inspected .pin-tooltip {
+      opacity: 1;
+      transform: translate(-50%, -6px);
+    }
+
     /* Smooth hover transition for attached ping image preview window */
     .pin-image-window {
       position: absolute;
-      bottom: calc(100% + 8px);
+      bottom: calc(100% + 34px);
       left: 50%;
       transform: translate(-50%, 4px) scale(0.96);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.16s ease, transform 0.16s ease;
-      z-index: 50;
+      z-index: 70;
+    }
+
+    .pin-image-window.no-label {
+      bottom: calc(100% + 8px);
     }
 
     .map-pin:hover .pin-image-window,
-    .map-pin:focus-within .pin-image-window {
+    .map-pin:focus-within .pin-image-window,
+    .map-pin.is-inspected .pin-image-window {
       opacity: 1;
       transform: translate(-50%, 0) scale(1);
+    }
+
+    .map-pin.is-inspected .pin-icon-scale {
+      transform: scale(1.1);
     }
   </style>
 </head>
@@ -83,22 +117,6 @@
 
     <!-- Hidden File Input for Loading Map Image -->
     <input type="file" id="map-file-input" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.avif" class="hidden" />
-
-    <!-- Empty State When No Map Image Is Loaded -->
-    <div id="map-empty-state" class="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
-      <div class="pointer-events-auto max-w-sm w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-6 text-center shadow-2xl">
-        <div class="w-11 h-11 mx-auto mb-3 rounded-xl bg-cyan-400/10 border border-cyan-400/30 flex items-center justify-center text-cyan-400">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <p class="text-sm font-medium text-slate-200 mb-1">No map image loaded</p>
-        <p class="text-xs text-slate-400 mb-4">Choose your map image file or drop it anywhere on the screen.</p>
-        <button type="button" id="btn-load-map-empty" class="block cursor-pointer w-full py-2 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs transition">
-          Load Map Image
-        </button>
-      </div>
-    </div>
 
     <!-- Drag-and-Drop Overlay -->
     <div id="drop-overlay" class="hidden fixed inset-0 z-40 bg-slate-950/80 flex items-center justify-center p-6 pointer-events-none">
@@ -298,6 +316,9 @@
       <button type="button" id="btn-import-pings" title="Import Pings Code" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-purple-300 hover:text-purple-200 hover:bg-purple-500/10 transition">
         Import Pings
       </button>
+      <button type="button" id="btn-admin-load-map-url" title="Set Global Map Image URL" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-teal-300 hover:text-teal-200 hover:bg-teal-500/10 transition">
+        Load Map
+      </button>
       <div id="admin-controls-divider" class="hidden w-[1px] h-4 bg-slate-800 mx-0.5"></div>
       <button type="button" id="btn-reset" title="Reset View" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">
         Reset
@@ -345,6 +366,37 @@
             </button>
             <button type="submit" id="btn-login-submit" class="px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs transition">
               Login
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ADMIN LOAD MAP URL MODAL -->
+    <div id="load-map-url-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 max-w-md w-full shadow-2xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-100">Load Global Map URL</h2>
+          <button type="button" id="btn-load-map-url-close" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 transition">Close</button>
+        </div>
+        <p class="text-xs text-slate-400">Enter a direct image URL for the map. Saving will update the map for everyone.</p>
+        <form id="load-map-url-form" class="space-y-3">
+          <div>
+            <label for="admin-map-url-input" class="block text-xs text-slate-300 mb-1">Map Image URL:</label>
+            <input
+              type="url"
+              id="admin-map-url-input"
+              placeholder="https://example.com/map.png"
+              autocomplete="off"
+              required
+              class="w-full bg-slate-950 border border-slate-700 focus:border-teal-400 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 outline-none select-text"
+            />
+          </div>
+          <p id="load-map-url-error" class="hidden text-xs text-rose-400"></p>
+          <div class="flex items-center justify-end gap-2">
+            <button type="button" id="btn-load-map-url-cancel" class="px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-slate-800 transition">Cancel</button>
+            <button type="submit" id="btn-load-map-url-submit" class="px-3.5 py-1.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-semibold text-xs transition">
+              Apply Map
             </button>
           </div>
         </form>
@@ -527,7 +579,6 @@
       // DOM references
       const viewport = document.getElementById('viewport');
       const mapFileInput = document.getElementById('map-file-input');
-      const mapEmptyState = document.getElementById('map-empty-state');
       const dropOverlay = document.getElementById('drop-overlay');
       const mapLayer = document.getElementById('map-layer');
       const mapImage = document.getElementById('map-image');
@@ -569,15 +620,23 @@
       const pingsDrawerList = document.getElementById('pings-drawer-list');
 
       const btnRenderMode = document.getElementById('btn-render-mode');
-      const btnLoadMapEmpty = document.getElementById('btn-load-map-empty');
       const btnLoadMap = document.getElementById('btn-load-map');
       const btnSaveFile = document.getElementById('btn-save-file');
       const btnExportPings = document.getElementById('btn-export-pings');
       const btnImportPings = document.getElementById('btn-import-pings');
+      const btnAdminLoadMapUrl = document.getElementById('btn-admin-load-map-url');
       const adminControlsDivider = document.getElementById('admin-controls-divider');
       const btnReset = document.getElementById('btn-reset');
       const btnLogin = document.getElementById('btn-login');
       const btnClear = document.getElementById('btn-clear');
+
+      const loadMapUrlModal = document.getElementById('load-map-url-modal');
+      const loadMapUrlForm = document.getElementById('load-map-url-form');
+      const adminMapUrlInput = document.getElementById('admin-map-url-input');
+      const loadMapUrlError = document.getElementById('load-map-url-error');
+      const btnLoadMapUrlClose = document.getElementById('btn-load-map-url-close');
+      const btnLoadMapUrlCancel = document.getElementById('btn-load-map-url-cancel');
+      const btnLoadMapUrlSubmit = document.getElementById('btn-load-map-url-submit');
 
       const loginModal = document.getElementById('login-modal');
       const loginModalTitle = document.getElementById('login-modal-title');
@@ -637,6 +696,7 @@
       // Application state
       let pings = [];
       let selectedPingId = null;
+      let inspectedPingId = null;
       let isNewPingDraft = false;
       let selectedCategory = CATEGORIES[0].id;
       let selectedColor = CATEGORIES[0].defaultColor;
@@ -659,6 +719,7 @@
         const showAdminControls = Boolean(isAdminLoggedIn);
         if (btnExportPings) btnExportPings.classList.toggle('hidden', !showAdminControls);
         if (btnImportPings) btnImportPings.classList.toggle('hidden', !showAdminControls);
+        if (btnAdminLoadMapUrl) btnAdminLoadMapUrl.classList.toggle('hidden', !showAdminControls);
         if (adminControlsDivider) adminControlsDivider.classList.toggle('hidden', !showAdminControls);
         if (btnReset) btnReset.classList.toggle('hidden', !showAdminControls);
         if (btnClear) btnClear.classList.toggle('hidden', !showAdminControls);
@@ -1165,15 +1226,16 @@
       async function saveMapImageToFirestore(sourceUrl) {
         if (!firestoreDb || isApplyingRemoteMap) return;
         try {
-          const dataUrl = await buildCloudSafeImageDataUrl(sourceUrl);
-          if (!dataUrl) {
+          const isHttpUrl = typeof sourceUrl === 'string' && /^https?:\/\//i.test(sourceUrl.trim());
+          const payloadUrl = isHttpUrl ? sourceUrl.trim() : await buildCloudSafeImageDataUrl(sourceUrl);
+          if (!payloadUrl) {
             showStatusMessage('Map image is too large to sync to Firestore.');
             return;
           }
-          activeRemoteMapDataUrl = dataUrl;
-          currentExportDataUrl = dataUrl;
+          activeRemoteMapDataUrl = payloadUrl;
+          currentExportDataUrl = payloadUrl;
           await setDoc(doc(firestoreDb, MAP_CONFIG_COLLECTION, ACTIVE_MAP_DOC_ID), {
-            imageDataUrl: dataUrl,
+            imageDataUrl: payloadUrl,
             renderMode: renderMode,
             updatedAt: Date.now()
           });
@@ -1502,6 +1564,7 @@
         const toastEl = clone.querySelector('#status-toast');
         const exportEl = clone.querySelector('#export-modal');
         const importEl = clone.querySelector('#import-modal');
+        const loadMapUrlEl = clone.querySelector('#load-map-url-modal');
 
         if (popoverEl) popoverEl.classList.add('hidden');
         if (filterMenuEl) filterMenuEl.classList.add('hidden');
@@ -1511,6 +1574,7 @@
         if (toastEl) toastEl.classList.add('hidden');
         if (exportEl) exportEl.classList.add('hidden');
         if (importEl) importEl.classList.add('hidden');
+        if (loadMapUrlEl) loadMapUrlEl.classList.add('hidden');
         if (pingsEl) {
           pingsEl.innerHTML = '';
           pingsEl.classList.add('hidden');
@@ -1524,7 +1588,7 @@
           if (layerEl) layerEl.classList.remove('hidden');
         } else {
           if (imgEl) imgEl.removeAttribute('src');
-          if (emptyEl) emptyEl.classList.remove('hidden');
+          if (emptyEl) emptyEl.classList.add('hidden');
           if (layerEl) layerEl.classList.add('hidden');
         }
 
@@ -1565,13 +1629,11 @@
 
       // Viewport & pin positioning
       function showMapEmpty() {
-        mapEmptyState.classList.remove('hidden');
         mapLayer.classList.add('hidden');
         pingsLayer.classList.add('hidden');
       }
 
       function showMapLayer() {
-        mapEmptyState.classList.add('hidden');
         mapLayer.classList.remove('hidden');
         pingsLayer.classList.remove('hidden');
       }
@@ -1731,15 +1793,6 @@
         if (sig === lastProcessedFileSignature) return;
         lastProcessedFileSignature = sig;
         loadImageFile(file, true);
-      }
-
-      if (btnLoadMapEmpty) {
-        btnLoadMapEmpty.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          lastProcessedFileSignature = '';
-          triggerMapFilePicker();
-        });
       }
 
       if (btnLoadMap) {
@@ -2110,6 +2163,26 @@
         isNewPingDraft = false;
       }
 
+      function clearInspectedPing() {
+        if (!inspectedPingId) return;
+        inspectedPingId = null;
+        pingsLayer.querySelectorAll('.map-pin.is-inspected').forEach((el) => {
+          el.classList.remove('is-inspected');
+        });
+      }
+
+      function inspectPingFromDrawer(ping) {
+        if (!ping) return;
+        closePopover();
+        if (categoryVisibility[ping.category || 'pin'] === false) {
+          categoryVisibility[ping.category || 'pin'] = true;
+          renderFilterMenu();
+        }
+        inspectedPingId = ping.id;
+        renderPings();
+        centerOnPing(ping);
+      }
+
       popoverForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const ping = pings.find((p) => p.id === selectedPingId);
@@ -2169,15 +2242,24 @@
         visiblePings.forEach((ping) => {
           const catId = ping.category || 'pin';
           const pinColor = ping.color || getCategoryMeta(catId).defaultColor;
+          const isInspected = ping.id === inspectedPingId;
           const pinEl = document.createElement('div');
           pinEl.className = `map-pin pointer-events-auto cursor-pointer group ${
             ping.id === animateId ? 'pin-drop' : ''
-          }`;
+          } ${isInspected ? 'is-inspected' : ''}`;
           pinEl.dataset.nx = String(ping.x);
           pinEl.dataset.ny = String(ping.y);
+          pinEl.dataset.pingId = ping.id;
+
+          const hasLabel = Boolean(ping.label && ping.label.trim());
+          const labelHtml = hasLabel
+            ? `<div class="pin-tooltip mb-1 px-2 py-0.5 rounded-md bg-slate-950/95 border border-slate-700/80 text-[11px] font-medium text-slate-100 whitespace-nowrap shadow-lg">${escapeHtml(
+                ping.label
+              )}</div>`
+            : '';
 
           const imageWindowHtml = ping.imageDataUrl
-            ? `<div class="pin-image-window w-[28rem] max-w-[90vw] rounded-xl overflow-hidden bg-slate-950/95 border border-slate-700/90 shadow-2xl">
+            ? `<div class="pin-image-window ${hasLabel ? '' : 'no-label'} w-[28rem] max-w-[90vw] rounded-xl overflow-hidden bg-slate-950/95 border border-slate-700/90 shadow-2xl">
                 <img src="${ping.imageDataUrl}" alt="${escapeHtml(ping.label || 'Ping attachment')}" class="w-full h-auto max-h-[32rem] object-contain block mx-auto" />
               </div>`
             : '';
@@ -2185,7 +2267,8 @@
           pinEl.innerHTML = `
             <div class="relative flex flex-col items-center">
               ${imageWindowHtml}
-              <div class="relative flex items-center justify-center transition-transform group-hover:scale-110">
+              ${labelHtml}
+              <div class="pin-icon-scale relative flex items-center justify-center transition-transform group-hover:scale-110">
                 <div class="drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)]">
                   ${getCategoryIconSvg(catId, pinColor, 30)}
                 </div>
@@ -2196,6 +2279,7 @@
           pinEl.addEventListener('pointerdown', (e) => e.stopPropagation());
           pinEl.addEventListener('click', (e) => {
             e.stopPropagation();
+            clearInspectedPing();
             openPopover(ping, e.clientX, e.clientY, false);
           });
 
@@ -2243,9 +2327,7 @@
             ${ping.imageDataUrl ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 shrink-0">IMG</span>' : ''}
           `;
           item.addEventListener('click', () => {
-            centerOnPing(ping);
-            const rect = viewport.getBoundingClientRect();
-            openPopover(ping, rect.left + rect.width / 2, rect.top + rect.height / 2, false);
+            inspectPingFromDrawer(ping);
           });
           pingsDrawerList.appendChild(item);
         });
@@ -2427,6 +2509,99 @@
         });
       }
 
+      function openLoadMapUrlModal() {
+        if (!isAdminLoggedIn || !loadMapUrlModal) return;
+        closePopover();
+        if (filterMenu) filterMenu.classList.add('hidden');
+        if (loadMapUrlError) {
+          loadMapUrlError.textContent = '';
+          loadMapUrlError.classList.add('hidden');
+        }
+        if (adminMapUrlInput) {
+          adminMapUrlInput.value =
+            activeRemoteMapDataUrl && /^https?:\/\//i.test(activeRemoteMapDataUrl)
+              ? activeRemoteMapDataUrl
+              : '';
+        }
+        loadMapUrlModal.classList.remove('hidden');
+        setTimeout(() => {
+          if (adminMapUrlInput) {
+            adminMapUrlInput.focus();
+            adminMapUrlInput.select();
+          }
+        }, 10);
+      }
+
+      function closeLoadMapUrlModal() {
+        if (loadMapUrlModal) loadMapUrlModal.classList.add('hidden');
+        if (loadMapUrlError) loadMapUrlError.classList.add('hidden');
+      }
+
+      if (btnAdminLoadMapUrl) {
+        btnAdminLoadMapUrl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openLoadMapUrlModal();
+        });
+      }
+
+      if (btnLoadMapUrlClose) {
+        btnLoadMapUrlClose.addEventListener('click', closeLoadMapUrlModal);
+      }
+
+      if (btnLoadMapUrlCancel) {
+        btnLoadMapUrlCancel.addEventListener('click', closeLoadMapUrlModal);
+      }
+
+      if (loadMapUrlForm) {
+        loadMapUrlForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!isAdminLoggedIn) return;
+          const rawUrl = (adminMapUrlInput ? adminMapUrlInput.value : '').trim();
+          if (!isValidImageUrl(rawUrl)) {
+            if (loadMapUrlError) {
+              loadMapUrlError.textContent = 'Please enter a valid http:// or https:// image URL.';
+              loadMapUrlError.classList.remove('hidden');
+            }
+            return;
+          }
+
+          if (btnLoadMapUrlSubmit) {
+            btnLoadMapUrlSubmit.disabled = true;
+            btnLoadMapUrlSubmit.textContent = 'Loading...';
+          }
+
+          const probe = new Image();
+          probe.onload = async () => {
+            if (btnLoadMapUrlSubmit) {
+              btnLoadMapUrlSubmit.disabled = false;
+              btnLoadMapUrlSubmit.textContent = 'Apply Map';
+            }
+            if (currentObjectUrl) {
+              URL.revokeObjectURL(currentObjectUrl);
+              currentObjectUrl = null;
+            }
+            activeRemoteMapDataUrl = rawUrl;
+            currentExportDataUrl = rawUrl;
+            mapImage.onload = handleMapImageReady;
+            mapImage.src = rawUrl;
+            closeLoadMapUrlModal();
+            await saveMapImageToFirestore(rawUrl);
+            showStatusMessage('Global map updated for all users.');
+          };
+          probe.onerror = () => {
+            if (btnLoadMapUrlSubmit) {
+              btnLoadMapUrlSubmit.disabled = false;
+              btnLoadMapUrlSubmit.textContent = 'Apply Map';
+            }
+            if (loadMapUrlError) {
+              loadMapUrlError.textContent = 'Could not load an image from that URL.';
+              loadMapUrlError.classList.remove('hidden');
+            }
+          };
+          probe.src = rawUrl;
+        });
+      }
+
       if (btnClosePingsDrawer && pingsDrawer) {
         btnClosePingsDrawer.addEventListener('click', () => {
           pingsDrawer.classList.add('hidden');
@@ -2537,7 +2712,7 @@
         if (pingPopover.contains(e.target)) return;
         if (filterMenu.contains(e.target)) return;
         if (pingsDrawer && pingsDrawer.contains(e.target)) return;
-        if (e.target.closest('button, label, input, textarea, aside, #login-modal, #clear-dialog, #export-modal, #import-modal, #map-empty-state')) return;
+        if (e.target.closest('button, label, input, textarea, aside, #login-modal, #load-map-url-modal, #clear-dialog, #export-modal, #import-modal')) return;
         if (!filterMenu.classList.contains('hidden')) filterMenu.classList.add('hidden');
 
         isPointerDown = true;
@@ -2570,15 +2745,17 @@
       window.addEventListener('pointerup', (e) => {
         if (!isPointerDown) return;
         const wasDragging = isDragging;
+        const hadInspectedPing = Boolean(inspectedPingId);
         isPointerDown = false;
         isDragging = false;
         viewport.classList.remove('cursor-grabbing');
         viewport.classList.add('cursor-crosshair');
 
         if (!wasDragging) {
+          clearInspectedPing();
           if (!pingPopover.classList.contains('hidden')) {
             closePopover();
-          } else {
+          } else if (!hadInspectedPing) {
             addPingAtClientPos(e.clientX, e.clientY);
           }
         }
@@ -2590,6 +2767,7 @@
           if (pingsDrawer && pingsDrawer.contains(e.target)) return;
           if (
             (loginModal && !loginModal.classList.contains('hidden')) ||
+            (loadMapUrlModal && !loadMapUrlModal.classList.contains('hidden')) ||
             (exportModal && !exportModal.classList.contains('hidden')) ||
             (importModal && !importModal.classList.contains('hidden'))
           ) return;
@@ -2603,7 +2781,9 @@
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closePopover();
+          clearInspectedPing();
           closeLoginModal();
+          closeLoadMapUrlModal();
           if (clearDialog) clearDialog.classList.add('hidden');
           if (filterMenu) filterMenu.classList.add('hidden');
           if (pingsDrawer) pingsDrawer.classList.add('hidden');
